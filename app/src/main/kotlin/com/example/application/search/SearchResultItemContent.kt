@@ -14,13 +14,19 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+@file:OptIn(AlphaQuantityExtensionsApi::class)
+
 package com.example.application.search
 
 import androidx.annotation.DrawableRes
 import com.example.R
 import com.example.application.common.PlaceDetails
 import com.example.application.common.formatDistance
+import com.tomtom.quantity.Distance
+import com.tomtom.quantity.Distance.Companion.meters
+import com.tomtom.quantity.annotations.AlphaQuantityExtensionsApi
 import com.tomtom.sdk.location.GeoPoint
+import com.tomtom.sdk.location.Place
 import com.tomtom.sdk.search.model.result.EvSearchResult
 import com.tomtom.sdk.search.model.result.SearchResult
 
@@ -40,4 +46,21 @@ fun EvSearchResult.toSearchResultItemContent(geoBias: GeoPoint? = null) = Search
     iconId = getPoiIcon(place.details?.categoryIds?.elementAt(0)?.standard),
     placeDetails = PlaceDetails(place, accessType, nearbyPoiCategories),
     distance = geoBias?.let { formatDistance(place.coordinate.distanceTo(it)) } ?: "",
+)
+
+data class SearchResultItemContent2(
+    val placeDetails: PlaceDetails,
+    val distance: Distance,
+    val place: Place,
+) {
+    val formattedDistance: String
+        get() {
+            return formatDistance(distance)
+        }
+}
+
+fun EvSearchResult.toSearchResultItemContent2(geoBias: GeoPoint? = null) = SearchResultItemContent2(
+    placeDetails = PlaceDetails(place, accessType, nearbyPoiCategories),
+    distance = geoBias?.let { place.coordinate.distanceTo(it) } ?: 100000.meters,
+    place = place,
 )

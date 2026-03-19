@@ -24,14 +24,9 @@ import kotlin.math.roundToLong
 
 fun formatDistance(
     distance: Distance,
-    locale: Locale = Locale.getDefault(),
 ): String {
     val distanceInMeters = distance.inMeters().toLong()
-    return when (locale.measurementSystemPerCountry()) {
-        MeasurementSystem.KILOMETERS_AND_METERS -> formatDistanceKilometersAndMeters(distanceInMeters)
-        MeasurementSystem.MILES_AND_FEET -> formatDistanceMilesAndFeet(distanceInMeters)
-        MeasurementSystem.MILES_AND_YARDS -> formatDistanceMilesAndYards(distanceInMeters)
-    }
+    return formatDistanceKilometersAndMeters(distanceInMeters)
 }
 
 private fun formattedDistanceString(

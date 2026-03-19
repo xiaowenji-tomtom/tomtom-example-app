@@ -129,6 +129,8 @@ dependencies {
     implementation(libs.tomtomSdkRouting.routePlanner)
     implementation(libs.tomtomSdkSearch.reverseGeocoder)
     implementation(libs.tomtomSdkSearch.search)
+    implementation(libs.provider.simulation)
+
 
     debugImplementation(libs.androidxComposeUi.testManifest)
     debugImplementation(libs.androidxComposeUi.tooling)

@@ -14,8 +14,11 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+@file:OptIn(AlphaQuantityExtensionsApi::class, InternalTomTomSdkApi::class)
+
 package com.example.application.map
 
+import android.annotation.SuppressLint
 import android.util.Log
 import androidx.annotation.RestrictTo
 import androidx.lifecycle.ViewModel
@@ -25,31 +28,41 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.application.common.PlaceDetails
+import com.example.application.common.extension.locations
 import com.example.application.common.tts.TextToSpeechEngine
 import com.example.application.horizon.DefaultHorizonUpdatedListener
 import com.example.application.horizon.element.UpcomingHorizonElements
 import com.example.application.map.model.MapScreenAction
 import com.example.application.map.model.MapScreenUiState
 import com.example.application.map.model.MapScreenUiState.ErrorState
-import com.example.application.map.model.MapScreenUiState.ErrorState.RoutingError
 import com.example.application.map.model.MapScreenUiState.ErrorState.SearchError
 import com.example.application.map.model.Scenario
 import com.example.application.map.model.Scenario.FREE_DRIVING
 import com.example.application.map.model.Scenario.GUIDANCE
 import com.example.application.map.model.Scenario.HOME
 import com.example.application.map.model.Scenario.POI_FOCUS
-import com.example.application.map.model.Scenario.ROUTE_PREVIEW
+import com.example.application.map.model.SimulationLocationProvider2
 import com.example.application.map.scenarios.freedriving.FreeDrivingManager
 import com.example.application.map.scenarios.guidance.NextInstruction
 import com.example.application.map.scenarios.guidance.toManeuverType
 import com.example.application.search.SearchResultItemContent
+import com.example.application.search.SearchResultItemContent2
+import com.example.application.search.toSearchResultItemContent2
 import com.example.application.settings.data.SettingsRepository
+import com.example.application.settings.data.model.Settings
 import com.tomtom.quantity.Distance
+import com.tomtom.quantity.Distance.Companion.kilometers
+import com.tomtom.quantity.Speed.Companion.kilometersPerHour
+import com.tomtom.quantity.annotations.AlphaQuantityExtensionsApi
+import com.tomtom.sdk.annotations.InternalTomTomSdkApi
 import com.tomtom.sdk.common.configuration.SdkContext
+import com.tomtom.sdk.init.TomTomSdk
+import com.tomtom.sdk.init.createSearch
 import com.tomtom.sdk.location.GeoLocation
 import com.tomtom.sdk.location.GeoPoint
 import com.tomtom.sdk.location.LocationProvider
 import com.tomtom.sdk.location.OnLocationUpdateListener
+import com.tomtom.sdk.location.simulation.strategy.InterpolationStrategy
 import com.tomtom.sdk.map.display.MapLocationInfrastructure
 import com.tomtom.sdk.map.display.camera.CameraOptions
 import com.tomtom.sdk.map.display.camera.CameraTrackingMode
@@ -62,6 +75,7 @@ import com.tomtom.sdk.navigation.GuidanceUpdatedListener
 import com.tomtom.sdk.navigation.LaneGuidanceUpdatedListener
 import com.tomtom.sdk.navigation.LocationContextUpdatedListener
 import com.tomtom.sdk.navigation.NavigationOptions
+import com.tomtom.sdk.navigation.NavigationState
 import com.tomtom.sdk.navigation.ProgressUpdatedListener
 import com.tomtom.sdk.navigation.TomTomNavigation
 import com.tomtom.sdk.navigation.guidance.GuidanceAnnouncement
@@ -69,22 +83,30 @@ import com.tomtom.sdk.navigation.guidance.InstructionPhase
 import com.tomtom.sdk.navigation.guidance.LaneGuidance
 import com.tomtom.sdk.navigation.guidance.instruction.GuidanceInstruction
 import com.tomtom.sdk.navigation.horizon.buildHorizonOptions
+import com.tomtom.sdk.navigation.horizon.elements.poi.PoiElementType2
 import com.tomtom.sdk.navigation.horizon.elements.safetylocation.SafetyLocationElementType
 import com.tomtom.sdk.navigation.horizon.elements.traffic.TrafficElementType
 import com.tomtom.sdk.navigation.locationcontext.LocationContext
 import com.tomtom.sdk.navigation.progress.RouteProgress
 import com.tomtom.sdk.search.common.error.SearchFailure
+import com.tomtom.sdk.search.ev.buildEvSearchOptionsForNearbySearch
 import com.tomtom.sdk.search.reversegeocoder.ReverseGeocoder
 import com.tomtom.sdk.search.reversegeocoder.ReverseGeocoderCallback
 import com.tomtom.sdk.search.reversegeocoder.ReverseGeocoderOptions
 import com.tomtom.sdk.search.reversegeocoder.ReverseGeocoderResponse
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.pow
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Coordinates map screen state, location/camera control, POI data, route preview, and turn-by-turn guidance.
@@ -98,6 +120,7 @@ class MapScreenViewModel(
     private val onClearMap: () -> Unit,
     private val onCheckLocationPermission: () -> Boolean,
     private val textToSpeechEngine: TextToSpeechEngine,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val _mapDisplayInfrastructure = MutableStateFlow(
@@ -155,6 +178,24 @@ class MapScreenViewModel(
     private val _locationContext = MutableStateFlow<LocationContext?>(null)
     val locationContext: StateFlow<LocationContext?> = _locationContext.asStateFlow()
 
+    private val search = TomTomSdk.createSearch()
+    private val _evStationsDistance = MutableStateFlow<List<SearchResultItemContent2>>(emptyList())
+    val evStationsDistance: StateFlow<List<SearchResultItemContent2>> = _evStationsDistance.asStateFlow()
+
+    private val _evStationsTime = MutableStateFlow<List<SearchResultItemContent2>>(emptyList())
+    val evStationsTime: StateFlow<List<SearchResultItemContent2>> = _evStationsTime.asStateFlow()
+
+    private val _distanceTitle = MutableStateFlow("3 km")
+    val distanceTitle: StateFlow<String> = _distanceTitle.asStateFlow()
+
+    private val _timeTitle = MutableStateFlow("1 min")
+    val timeTitle: StateFlow<String> = _timeTitle.asStateFlow()
+
+    private var lastSearchLocation: GeoPoint? = null
+    private var lastTimeSearchValue: Long = 0L
+    private var distanceCallCount = 0
+    private var timeCallCount = 0
+
     private val locationContextUpdatedListener = LocationContextUpdatedListener { locationContext: LocationContext ->
         if (locationContext.address != null) {
             _locationContext.tryEmit(locationContext)
@@ -163,6 +204,104 @@ class MapScreenViewModel(
 
     private val progressUpdatedListener = ProgressUpdatedListener { routeProgress ->
         _routeProgress.tryEmit(routeProgress)
+    }
+
+    private val settings = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Settings(null))
+
+    // ── Mutable state ──────────────────────────────────────────────────────────
+    private var dynamicTriggerDistance: Double = settings.value.defaultTriggerM
+
+
+    private fun updateEvStationsByLocation(currentLocation: GeoPoint) {
+        val lastLocation = lastSearchLocation
+        val distanceDelta = lastLocation
+            ?.let { currentLocation.distanceTo(it).inMeters() }
+            ?: 0.0
+
+        val location = userLocation.value ?: GeoPoint(0.0, 0.0)
+        val contents = _evStationsDistance.value
+            .map { it.copy(distance = location.distanceTo(it.place.coordinate)) }
+            .sortedBy { it.distance }
+
+        // ── Debug display ──────────────────────────────────────────────────────
+        val triggerKm = dynamicTriggerDistance / 1000.0
+        _distanceTitle.value =
+            "%.1f km  —  ${distanceDelta.toInt()} m  ($distanceCallCount)".format(triggerKm)
+
+        // ── Trigger conditions ─────────────────────────────────────────────────
+        val firstCallEver  = lastLocation == null
+        val densityTrigger = distanceDelta >= dynamicTriggerDistance
+        val boundaryGuard  = distanceDelta >= settings.value.boundaryGuardM
+
+        if (firstCallEver || densityTrigger || boundaryGuard) {
+            lastSearchLocation = currentLocation
+            performEvSearch(isDistanceSearch = true)
+            distanceCallCount += 1
+        } else {
+            _evStationsDistance.value = contents
+        }
+
+        // ── Time-based trigger (unchanged) ─────────────────────────────────────
+        val currentTime = System.currentTimeMillis()
+        val timeDelta   = currentTime - lastTimeSearchValue
+        _timeTitle.value = "1 min  —  ${timeDelta / 1000}s ($timeCallCount)"
+        if (timeDelta >= 60_000 || lastTimeSearchValue == 0L) {
+            lastTimeSearchValue = currentTime
+            performEvSearch(isDistanceSearch = false)
+            timeCallCount += 1
+        }
+    }
+
+    private fun performEvSearch(isDistanceSearch: Boolean) {
+        val position = _userLocation.value ?: return
+        viewModelScope.launch {
+            val options = buildEvSearchOptionsForNearbySearch(geoBias = position) {
+                radius = 20.kilometers
+                limit  = 40
+            }
+            val result = withContext(Dispatchers.IO) {
+                search.evSearch(options)
+            }
+            if (result.isSuccess()) {
+                val contents = result.value().results
+                    .map { it.toSearchResultItemContent2(position) }
+                    .sortedBy { it.distance }
+
+                if (isDistanceSearch) {
+                    _evStationsDistance.value = contents
+                    updateDynamicTriggerDistance(contents)
+                } else {
+                    _evStationsTime.value = contents.take(5)
+                }
+            }
+        }
+    }
+
+    /**
+     * Recomputes [dynamicTriggerDistance] from the freshly sorted result list.
+     *
+     * Formula: clamp(BUFFER_COEFF × d₅^BUFFER_EXPONENT, MIN, MAX)
+     *
+     * d₅ is the distance to the Kth nearest station (in km).
+     * BUFFER_EXPONENT controls growth rate — at 1.0 the trigger scales linearly
+     * with station spacing; above 1.0 it grows faster in sparse areas, producing
+     * longer intervals on highways without over-triggering in cities.
+     * BUFFER_COEFF shifts the entire curve up or down independently.
+     *
+     * Falls back to MAX_TRIGGER_M when fewer than DENSITY_K results are returned.
+     */
+    private fun updateDynamicTriggerDistance(sortedResults: List<SearchResultItemContent2>) {
+        val s = settings.value
+        val kthStation = sortedResults.getOrNull(s.densityK - 1)
+
+        dynamicTriggerDistance = if (kthStation != null) {
+            val d5Km = kthStation.distance.inMeters() / 1000.0
+            val triggerKm = s.bufferCoeff * d5Km.pow(s.bufferExponent)
+            (triggerKm * 1000.0).coerceIn(s.minTriggerM, s.maxTriggerM)
+        } else {
+            s.maxTriggerM
+        }
     }
 
     private val destinationArrivalListener = DestinationArrivalListener { _ ->
@@ -255,7 +394,7 @@ class MapScreenViewModel(
             is MapScreenAction.ShowRoutePreview -> {
                 _mapScreenUiState.update {
                     it.copy(
-                        scenario = ROUTE_PREVIEW,
+                        scenario = Scenario.ROUTE_PREVIEW,
                         destinationDetails = _mapScreenUiState.value.placeDetails?.copy(),
                     )
                 }
@@ -263,7 +402,7 @@ class MapScreenViewModel(
 
             is MapScreenAction.ShowRoutingFailure -> {
                 Log.e(TAG, "Route planning failed with error: ${action.routingFailure}")
-                _errorState.update { RoutingError }
+                _errorState.update { ErrorState.RoutingError }
             }
 
             is MapScreenAction.ShowSearchFailure -> {
@@ -414,8 +553,24 @@ class MapScreenViewModel(
     }
 
     // Start turn-by-turn navigation with optional simulation
+    @SuppressLint("RestrictedApi")
     private fun startGuidance(navigationOptions: NavigationOptions) {
         stopGuidance()
+
+        val interpolationStrategy = InterpolationStrategy(
+            locations = navigationOptions.activeRoutePlan.route.locations,
+            startDelay = 1.seconds,
+            broadcastDelay = 1.seconds,
+            currentSpeed = kilometersPerHour(70.0),
+        )
+        val simulationLocationProvider = SimulationLocationProvider2.create(interpolationStrategy, adjustToCurrentTime = true)
+        navigation.locationProvider = simulationLocationProvider
+        simulationLocationProvider.enable()
+        simulationLocationProvider.addOnLocationUpdateListener {
+            if (navigation.navigationState != NavigationState.Idle) {
+                updateEvStationsByLocation(it.position)
+            }
+        }
 
         toggleBottomSheet(false)
 
@@ -429,6 +584,7 @@ class MapScreenViewModel(
                 elementTypes = listOf(
                     TrafficElementType,
                     SafetyLocationElementType,
+                    PoiElementType2
                 ),
             ),
             listener = horizonUpdatedListener,
@@ -444,6 +600,7 @@ class MapScreenViewModel(
         }
     }
 
+    @SuppressLint("RestrictedApi")
     private fun stopGuidance() {
         navigation.removeLocationContextUpdatedListener(locationContextUpdatedListener)
         navigation.removeProgressUpdatedListener(progressUpdatedListener)
@@ -452,6 +609,8 @@ class MapScreenViewModel(
         navigation.removeLaneGuidanceUpdatedListener(laneGuidanceUpdatedListener)
         navigation.removeHorizonUpdatedListener(horizonUpdatedListener)
 
+        navigation.locationProvider.disable()
+        navigation.locationProvider = TomTomSdk.locationProvider
         navigation.stop()
     }
 
@@ -477,6 +636,7 @@ class MapScreenViewModel(
                 elementTypes = listOf(
                     TrafficElementType,
                     SafetyLocationElementType,
+                    PoiElementType2
                 ),
             ),
             listener = horizonUpdatedListener,
@@ -564,6 +724,7 @@ class MapScreenViewModel(
                     onClearMap = this[ON_CLEAR_MAP_KEY] as () -> Unit,
                     onCheckLocationPermission = this[ON_CHECK_LOCATION_PERMISSION] as () -> Boolean,
                     textToSpeechEngine = this[TEXT_TO_SPEECH_ENGINE_KEY] as TextToSpeechEngine,
+                    settingsRepository = this[SETTINGS_REPOSITORY_KEY] as SettingsRepository,
                 )
             }
         }

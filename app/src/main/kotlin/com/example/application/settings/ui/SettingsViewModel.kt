@@ -43,6 +43,14 @@ class SettingsViewModel(
         settingsRepository.settings.map {
             SettingsUiState.Enabled(
                 telemetryConsentLevel = it.telemetryConsentLevel,
+                densityK = it.densityK,
+                lookaheadMultiplier = it.bufferExponent,
+                bufferFactor = it.bufferCoeff,
+                minTriggerM = it.minTriggerM,
+                maxTriggerM = it.maxTriggerM,
+                boundaryGuardM = it.boundaryGuardM,
+                defaultTriggerM = it.defaultTriggerM,
+                nearestStationMin = it.nearestStationMin,
             )
         }.stateIn(
             scope = viewModelScope,
@@ -54,6 +62,54 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsRepository.updateTelemetryConsentLevel(index - 1)
             Telemetry.setConsent((index - 1).toUserConsent())
+        }
+    }
+
+    fun updateDensityK(value: Int) {
+        viewModelScope.launch {
+            settingsRepository.updateDensityK(value)
+        }
+    }
+
+    fun updateLookaheadMultiplier(value: Double) {
+        viewModelScope.launch {
+            settingsRepository.updateBufferExponent(value)
+        }
+    }
+
+    fun updateBufferFactor(value: Double) {
+        viewModelScope.launch {
+            settingsRepository.updateBufferCoeff(value)
+        }
+    }
+
+    fun updateMinTriggerM(value: Double) {
+        viewModelScope.launch {
+            settingsRepository.updateMinTriggerM(value)
+        }
+    }
+
+    fun updateMaxTriggerM(value: Double) {
+        viewModelScope.launch {
+            settingsRepository.updateMaxTriggerM(value)
+        }
+    }
+
+    fun updateBoundaryGuardM(value: Double) {
+        viewModelScope.launch {
+            settingsRepository.updateBoundaryGuardM(value)
+        }
+    }
+
+    fun updateDefaultTriggerM(value: Double) {
+        viewModelScope.launch {
+            settingsRepository.updateDefaultTriggerM(value)
+        }
+    }
+
+    fun updateNearestStationMin(value: Double) {
+        viewModelScope.launch {
+            settingsRepository.updateNearestStationMin(value)
         }
     }
 

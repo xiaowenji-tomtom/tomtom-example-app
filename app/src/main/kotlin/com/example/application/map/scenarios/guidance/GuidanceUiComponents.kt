@@ -16,6 +16,7 @@ limitations under the License.
 
 package com.example.application.map.scenarios.guidance
 
+import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -32,17 +33,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.application.common.extension.formattedArrivalTime
 import com.example.application.common.formatDistance
+import com.example.application.common.identifiableName
+import com.example.application.common.name
 import com.example.application.common.ui.MapModeToggleButton
 import com.example.application.common.ui.RecenterMapButton
 import com.example.application.common.ui.Speedometer
@@ -76,7 +81,7 @@ import com.tomtom.sdk.map.display.camera.CameraTrackingMode
 fun BoxScope.GuidanceUiComponents(stateHolder: GuidanceStateHolder) {
     BackHandler { stateHolder.onExitButtonClick() }
 
-    TopPanel(stateHolder)
+    TopEvPanel(stateHolder)
 
     if (stateHolder.isDeviceInLandscape) {
         Row(modifier = Modifier.align(Alignment.BottomStart)) {
@@ -115,12 +120,79 @@ private fun OverlayUi(stateHolder: GuidanceStateHolder) {
     }
 }
 
+@SuppressLint("StateFlowValueCalledInComposition")
+@Composable
+private fun BoxScope.TopEvPanel(stateHolder: GuidanceStateHolder) {
+    val evStationsDistance by stateHolder.evStationsDistance.collectAsStateWithLifecycle()
+    val evStationsTime by stateHolder.evStationsTime.collectAsStateWithLifecycle()
+    val distanceTitle by stateHolder.distanceTitle.collectAsStateWithLifecycle()
+    val timeTitle by stateHolder.timeTitle.collectAsStateWithLifecycle()
+
+    Row(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .onGloballyPositioned {
+                stateHolder.onSafeAreaTopPaddingUpdate(if (stateHolder.isDeviceInLandscape) 0 else it.size.height)
+            }
+            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
+            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        EvList(
+            title = distanceTitle,
+            items = evStationsDistance.take(5).map { it.placeDetails.identifiableName to it.formattedDistance },
+            modifier = Modifier.weight(1f),
+        )
+        EvList(
+            title = timeTitle,
+            items = evStationsTime.map { it.placeDetails.identifiableName to it.formattedDistance },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun EvList(title: String, items: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        items.forEach { (name, distance) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = distance,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun TopPanel(stateHolder: GuidanceStateHolder) {
     val nextInstruction by stateHolder.nextInstruction.collectAsStateWithLifecycle()
     val laneGuidance by stateHolder.laneGuidance.collectAsStateWithLifecycle()
     val horizonElements by stateHolder.horizonElementsFlow.collectAsStateWithLifecycle()
-
     Column(
         modifier = Modifier
             .fillMaxWidthByOrientation(stateHolder.isDeviceInLandscape)

@@ -21,5 +21,13 @@ sealed interface SettingsUiState {
 
     data class Enabled(
         val telemetryConsentLevel: Int?,
+        val densityK: Int,
+        val lookaheadMultiplier: Double,
+        val bufferFactor: Double,
+        val minTriggerM: Double,
+        val maxTriggerM: Double,
+        val boundaryGuardM: Double,
+        val defaultTriggerM: Double,
+        val nearestStationMin: Double,
     ) : SettingsUiState
 }

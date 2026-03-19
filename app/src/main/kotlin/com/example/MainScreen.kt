@@ -83,14 +83,6 @@ fun MainScreen(
                 subtitle = stringResource(R.string.navsdk_application_subtitle),
             )
         }
-
-        item {
-            DestinationCard(
-                onClick = { onNavigateToDestination(DemoListScreenDestination) },
-                title = stringResource(R.string.demo_examples_title),
-                subtitle = stringResource(R.string.demo_examples_subtitle),
-            )
-        }
     }
 }
 

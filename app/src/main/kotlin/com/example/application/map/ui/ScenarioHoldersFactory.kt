@@ -221,6 +221,7 @@ fun rememberScenarioHolders(
         onSafeAreaBottomPaddingUpdate,
     ) {
         GuidanceStateHolder(
+            userLocation = mapScreenViewModel.userLocation,
             recenterMapStateHolder = recenterMapStateHolder,
             selectedRouteFlow = routesViewModel.selectedRoute,
             locationContext = mapScreenViewModel.locationContext,
@@ -234,6 +235,10 @@ fun rememberScenarioHolders(
             isDeviceInLandscape = isDeviceInLandscape,
             onSafeAreaTopPaddingUpdate = onSafeAreaTopPaddingUpdate,
             onSafeAreaBottomPaddingUpdate = onSafeAreaBottomPaddingUpdate,
+            evStationsDistance = mapScreenViewModel.evStationsDistance,
+            evStationsTime = mapScreenViewModel.evStationsTime,
+            distanceTitle = mapScreenViewModel.distanceTitle,
+            timeTitle = mapScreenViewModel.timeTitle,
         )
     }
 

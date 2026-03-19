@@ -34,7 +34,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.BuildConfig
 import com.example.R
 import com.example.application.settings.data.SettingsRepository
 
@@ -77,6 +76,14 @@ fun SettingsScreen(
                 SettingsList(
                     settingsUiState = settingsUiState as SettingsUiState.Enabled,
                     onTelemetryConsentLevelChange = viewModel::updateTelemetryConsentLevel,
+                    onDensityKChange = viewModel::updateDensityK,
+                    onLookaheadMultiplierChange = viewModel::updateLookaheadMultiplier,
+                    onBufferFactorChange = viewModel::updateBufferFactor,
+                    onMinTriggerMChange = viewModel::updateMinTriggerM,
+                    onMaxTriggerMChange = viewModel::updateMaxTriggerM,
+                    onBoundaryGuardMChange = viewModel::updateBoundaryGuardM,
+                    onDefaultTriggerMChange = viewModel::updateDefaultTriggerM,
+                    onNearestStationMinChange = viewModel::updateNearestStationMin,
                 )
             }
         }
@@ -87,10 +94,67 @@ fun SettingsScreen(
 private fun SettingsList(
     settingsUiState: SettingsUiState.Enabled,
     onTelemetryConsentLevelChange: (Int) -> Unit,
+    onDensityKChange: (Int) -> Unit,
+    onLookaheadMultiplierChange: (Double) -> Unit,
+    onBufferFactorChange: (Double) -> Unit,
+    onMinTriggerMChange: (Double) -> Unit,
+    onMaxTriggerMChange: (Double) -> Unit,
+    onBoundaryGuardMChange: (Double) -> Unit,
+    onDefaultTriggerMChange: (Double) -> Unit,
+    onNearestStationMinChange: (Double) -> Unit,
 ) {
-
     TelemetryConsentLevelSelector(
         selectedIndex = settingsUiState.telemetryConsentLevel,
         onValueChange = onTelemetryConsentLevelChange,
+    )
+
+    SectionHeader(title = stringResource(R.string.settings_section_algorithm))
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_density_k),
+        value = settingsUiState.densityK.toString(),
+        onValueChange = { it.toIntOrNull()?.let(onDensityKChange) }
+    )
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_buffer_exponent),
+        value = settingsUiState.lookaheadMultiplier.toString(),
+        onValueChange = { it.toDoubleOrNull()?.let(onLookaheadMultiplierChange) }
+    )
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_buffer_coeff),
+        value = settingsUiState.bufferFactor.toString(),
+        onValueChange = { it.toDoubleOrNull()?.let(onBufferFactorChange) }
+    )
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_min_trigger_m),
+        value = settingsUiState.minTriggerM.toString(),
+        onValueChange = { it.toDoubleOrNull()?.let(onMinTriggerMChange) }
+    )
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_max_trigger_m),
+        value = settingsUiState.maxTriggerM.toString(),
+        onValueChange = { it.toDoubleOrNull()?.let(onMaxTriggerMChange) }
+    )
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_boundary_guard_m),
+        value = settingsUiState.boundaryGuardM.toString(),
+        onValueChange = { it.toDoubleOrNull()?.let(onBoundaryGuardMChange) }
+    )
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_default_trigger_m),
+        value = settingsUiState.defaultTriggerM.toString(),
+        onValueChange = { it.toDoubleOrNull()?.let(onDefaultTriggerMChange) }
+    )
+
+    NumericSettingUI(
+        title = stringResource(R.string.settings_label_nearest_station_min),
+        value = settingsUiState.nearestStationMin.toString(),
+        onValueChange = { it.toDoubleOrNull()?.let(onNearestStationMinChange) }
     )
 }
