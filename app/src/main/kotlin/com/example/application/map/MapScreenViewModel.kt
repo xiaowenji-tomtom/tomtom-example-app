@@ -19,6 +19,7 @@ limitations under the License.
 package com.example.application.map
 
 import android.annotation.SuppressLint
+import android.os.Trace
 import android.util.Log
 import androidx.annotation.RestrictTo
 import androidx.lifecycle.ViewModel
@@ -196,6 +197,9 @@ class MapScreenViewModel(
     private var distanceCallCount = 0
     private var timeCallCount = 0
 
+    // Perf counters for one full recompute+sort batch (up to 40 stations per location update).
+    private var batchRecomputeLastNs = 0L
+
     private val locationContextUpdatedListener = LocationContextUpdatedListener { locationContext: LocationContext ->
         if (locationContext.address != null) {
             _locationContext.tryEmit(locationContext)
@@ -219,15 +223,20 @@ class MapScreenViewModel(
             ?.let { currentLocation.distanceTo(it).inMeters() }
             ?: 0.0
 
-        val location = userLocation.value ?: GeoPoint(0.0, 0.0)
-        val contents = _evStationsDistance.value
-            .map { it.copy(distance = location.distanceTo(it.place.coordinate)) }
-            .sortedBy { it.distance }
+        val stationCount = _evStationsDistance.value.size
+        val contents = profileSection(
+            sectionName = "EV.recomputeDistanceSortBatch",
+            onMeasured = { elapsedNs -> recordBatchRecomputeCost(elapsedNs, stationCount) },
+        ) {
+            val location = userLocation.value ?: GeoPoint(0.0, 0.0)
+            _evStationsDistance.value
+                .map { it.copy(distance = location.distanceTo(it.place.coordinate)) }
+                .sortedBy { it.distance }
+        }
 
         // ── Debug display ──────────────────────────────────────────────────────
         val triggerKm = dynamicTriggerDistance / 1000.0
-        _distanceTitle.value =
-            "%.1f km  —  ${distanceDelta.toInt()} m  ($distanceCallCount)".format(triggerKm)
+        _distanceTitle.value = "%.1f km  —  ${distanceDelta.toInt()} m  ($distanceCallCount)".format(triggerKm)
 
         // ── Trigger conditions ─────────────────────────────────────────────────
         val firstCallEver  = lastLocation == null
@@ -302,6 +311,37 @@ class MapScreenViewModel(
         } else {
             s.maxTriggerM
         }
+    }
+
+    @SuppressLint("UnclosedTrace")
+    private inline fun <T> profileSection(
+        sectionName: String,
+        noinline onMeasured: ((elapsedNs: Long) -> Unit)? = null,
+        block: () -> T,
+    ): T {
+        val startNs = System.nanoTime()
+        try {
+            Trace.beginSection(sectionName)
+            return block()
+        } finally {
+            val elapsedNs = System.nanoTime() - startNs
+            try {
+                onMeasured?.invoke(elapsedNs)
+            } finally {
+                Trace.endSection()
+            }
+        }
+    }
+
+    private fun recordBatchRecomputeCost(elapsedNs: Long, stationCount: Int) {
+        batchRecomputeLastNs = elapsedNs
+
+        val lastMs = batchRecomputeLastNs / 1_000_000.0
+        Log.i(
+            TAG,
+            "EV.recomputeDistanceSortBatch size=%d last=%.2fms"
+                .format(stationCount, lastMs),
+        )
     }
 
     private val destinationArrivalListener = DestinationArrivalListener { _ ->
