@@ -152,4 +152,14 @@ limitations under the License.
     <string name="settings_label_telemetry_consent_location_only">Location only</string>
     <string name="settings_label_telemetry_consent_on">On</string>
     <string name="settings_title">Settings</string>
+
+    <string name="settings_section_algorithm">Algorithm Parameters</string>
+    <string name="settings_label_density_k">Density K</string>
+    <string name="settings_label_buffer_exponent">Buffer Exponent</string>
+    <string name="settings_label_buffer_coeff">Buffer Coeff</string>
+    <string name="settings_label_min_trigger_m">Min Trigger (m)</string>
+    <string name="settings_label_max_trigger_m">Max Trigger (m)</string>
+    <string name="settings_label_boundary_guard_m">Boundary Guard (m)</string>
+    <string name="settings_label_default_trigger_m">Default Trigger (m)</string>
+    <string name="settings_label_nearest_station_min">Nearest Station Min (m)</string>
 </resources>

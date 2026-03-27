@@ -18,7 +18,10 @@ package com.example.application.map.scenarios.guidance
 
 import com.example.application.common.ui.RecenterMapStateHolder
 import com.example.application.horizon.element.UpcomingHorizonElements
+import com.example.application.search.SearchResultItemContent
+import com.example.application.search.SearchResultItemContent2
 import com.tomtom.quantity.Distance
+import com.tomtom.sdk.location.GeoPoint
 import com.tomtom.sdk.map.display.camera.CameraTrackingMode
 import com.tomtom.sdk.navigation.guidance.LaneGuidance
 import com.tomtom.sdk.navigation.locationcontext.LocationContext
@@ -42,6 +45,9 @@ import kotlinx.coroutines.flow.StateFlow
  * @param isDeviceInLandscape: whether the device is currently in landscape orientation.
  * @param onSafeAreaTopPaddingUpdate: reports top inset used by overlays.
  * @param onSafeAreaBottomPaddingUpdate: reports bottom inset used by overlays.
+ * @param userLocation: stream of the user's current location.
+ * @param evStationsDistance: stream of EV stations found based on distance.
+ * @param evStationsTime: stream of EV stations found based on time.
  */
 @Suppress("detekt:LongParameterList")
 class GuidanceStateHolder(
@@ -58,6 +64,11 @@ class GuidanceStateHolder(
     val isDeviceInLandscape: Boolean,
     val onSafeAreaTopPaddingUpdate: (Int) -> Unit,
     val onSafeAreaBottomPaddingUpdate: (Int) -> Unit,
+    val userLocation: StateFlow<GeoPoint?>,
+    val evStationsDistance: StateFlow<List<SearchResultItemContent2>>,
+    val evStationsTime: StateFlow<List<SearchResultItemContent2>>,
+    val distanceTitle: StateFlow<String>,
+    val timeTitle: StateFlow<String>,
 )
 
 data class NextInstruction(

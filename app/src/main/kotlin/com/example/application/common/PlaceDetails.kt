@@ -38,6 +38,9 @@ val PlaceDetails.locationDetails: String
 val PlaceDetails.name: String
     get() = this.place.details?.names?.first() ?: this.place.address.locationName
 
+val PlaceDetails.identifiableName: String
+    get() = "$name ${place.id?.id?.take(4)}"
+
 val PlaceDetails.chargePointAvailability: MutableMap<ConnectorType, Map<Power, List<Status?>>>
     get() {
         val chargePointAvailabilityMap = mutableMapOf<ConnectorType, MutableMap<Power, MutableList<Status?>>>()

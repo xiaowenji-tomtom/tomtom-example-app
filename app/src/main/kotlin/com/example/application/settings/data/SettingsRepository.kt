@@ -24,6 +24,14 @@ interface SettingsRepository {
     val settings: Flow<Settings>
 
     suspend fun updateTelemetryConsentLevel(value: Int)
+    suspend fun updateDensityK(value: Int)
+    suspend fun updateBufferExponent(value: Double)
+    suspend fun updateBufferCoeff(value: Double)
+    suspend fun updateMinTriggerM(value: Double)
+    suspend fun updateMaxTriggerM(value: Double)
+    suspend fun updateBoundaryGuardM(value: Double)
+    suspend fun updateDefaultTriggerM(value: Double)
+    suspend fun updateNearestStationMin(value: Double)
 }
 
 fun Int.toUserConsent(): UserConsent = when (this) {

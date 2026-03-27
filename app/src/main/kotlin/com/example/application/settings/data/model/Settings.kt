@@ -18,4 +18,12 @@ package com.example.application.settings.data.model
 
 data class Settings(
     val telemetryConsentLevel: Int?,
+    val densityK: Int = 5,
+    val bufferExponent: Double = 0.7,
+    val bufferCoeff: Double = 2.6,
+    val minTriggerM: Double = 2_000.0,
+    val maxTriggerM: Double = 15_000.0,
+    val boundaryGuardM: Double = 15_000.0,
+    val defaultTriggerM: Double = 3_000.0,
+    val nearestStationMin: Double = 0.0,
 )

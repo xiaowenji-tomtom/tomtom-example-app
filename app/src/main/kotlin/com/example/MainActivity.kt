@@ -159,11 +159,7 @@ class MainActivity : ComponentActivity() {
         TomTomSdk.initialize(context = application, sdkConfiguration = sdkConfiguration)
 
         TomTomSdk.navigation.configuration.update {
-            unitSystem = when (Locale.getDefault().isO3Country) {
-                ISO3_USA -> UnitSystemType.Fixed(UnitSystem.US)
-                ISO3_GBR -> UnitSystemType.Fixed(UnitSystem.UK)
-                else -> UnitSystemType.Fixed(UnitSystem.Metric)
-            }
+            unitSystem = UnitSystemType.Fixed(UnitSystem.Metric)
         }
     }
 
